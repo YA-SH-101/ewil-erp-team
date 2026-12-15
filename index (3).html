@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EWIL - ERP Team</title>
+<style>
+:root{--bg:#f4f7fa;--card:#fff;--tx:#1b2430;--mu:#667085;--bd:#dfe5ec;--ac:#0e7fb8;--er:#b91c1c;--wn:#b45309;--ok:#15803d;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f141b;--card:#18202a;--tx:#e6ebf2;--mu:#98a2b3;--bd:#2a3441;--ac:#4cb3e6;--er:#f87171;--wn:#fbbf24;--ok:#4ade80}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-bottom:1px solid var(--bd);padding:10px 14px}h1{font-size:17px;margin:0}
+nav{display:flex;gap:4px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--bd);padding:0 10px}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mu);padding:10px 12px;white-space:nowrap}nav button.on{color:var(--ac);border-color:var(--ac);font-weight:600}
+main{max-width:900px;margin:0 auto;padding:14px 14px 48px}h2{font-size:15px;margin:18px 0 8px}h3{font-size:14px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}.wide{grid-column:1/-1}
+.mu{color:var(--mu);font-size:13px}.ti{margin:4px 0;font-weight:500}label.mu{display:block;font-size:12px}
+input,select,textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 9px;max-width:100%}textarea{width:100%;resize:vertical}
+button{cursor:pointer}button:hover{border-color:var(--ac)}button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:1px}
+.tag{font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:1px 8px}.pHigh{color:var(--er);border-color:var(--er)}.pMedium{color:var(--wn);border-color:var(--wn)}.v{color:var(--ac);border-color:var(--ac)}
+.card:has(.pHigh){border-left:4px solid var(--er)}.card:has(.pMedium){border-left:4px solid var(--wn)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}.stat{background:var(--card);border:1px solid var(--bd);border-top:3px solid var(--ac);border-radius:10px;padding:10px;font-size:13px;color:var(--mu)}
+.stat b{font-size:26px;display:block;color:var(--tx)}.stat.er{border-top-color:var(--er)}.ok{color:var(--ok)}.er{color:var(--er)}
+pre{white-space:pre-wrap;font:inherit;margin:6px 0 0}.center{max-width:380px;margin:12vh auto;text-align:center;padding:0 14px}
+</style></head><body>
+<header><h1>🤝 EWIL - ERP Team</h1><div id="who" class="mu"></div></header>
+<nav id="nav"></nav><main id="app"></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ===== Yaha apna Firebase config paste karo (setup guide, Part 1 step 8) ===== */
+const cfg={apiKey:"AIzaSyCWbu8S3LDy2uIyeE1oXJOnA95W45yUR2s",authDomain:"erp-team-tracker.firebaseapp.com",projectId:"erp-team-tracker",appId:"1:1098309779921:web:eefa05359e123fb084a0f0"};
+/* ============================================================================ */
+
+const app=initializeApp(cfg),A=getAuth(app),D=getFirestore(app);
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const td=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const add=n=>{const x=new Date();x.setDate(x.getDate()+n);return new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const ST=['Pending','Done','Hold'],put=h=>$('#app').innerHTML=h;
+let me,U=[],K=[],Up=[],tab='brief',unsub=[];
+
+onAuthStateChanged(A,async u=>{unsub.forEach(f=>f());unsub=[];me=null;U=[];K=[];Up=[];$('#nav').innerHTML='';$('#who').innerHTML='';
+if(!u){put(`<div class=center><h2>EWIL - ERP Team</h2><p class=mu>Aapke ERP kaam, issues aur madad, ek jagah.<br>Apne Google account se login karo.</p><button class=pri data-a=login>Google se login</button></div>`);return}
+const em=(u.email||'').toLowerCase();let s;try{s=await getDoc(doc(D,'users',em))}catch(e){s=null}
+if(!s||!s.exists()){put(`<div class=center><h2>Access nahi hai</h2><p>Admin ne <b>${esc(em)}</b> ko abhi add nahi kiya. Ye email admin ko bhejo.</p><button data-a=out>Logout</button></div>`);return}
+me={email:em,...s.data()};start()});
+
+function start(){const adm=me.role==='admin';tab=adm?'brief':'mine';
+$('#who').innerHTML=`${esc(me.name||me.email)} (${esc(me.role)}) <button data-a=out>Logout</button>`;
+const sub=(q,fn)=>unsub.push(onSnapshot(q,s=>{fn(s.docs.map(d=>({id:d.id,...d.data()})));const a=document.activeElement;if(!(a&&a.id&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))render()},e=>put(`<p class=er>Data nahi aa paya: ${esc(e.message)}</p>`)));
+if(adm){sub(collection(D,'users'),r=>U=r);sub(collection(D,'tasks'),r=>K=r);sub(query(collection(D,'updates'),where('date','==',td())),r=>Up=r)}
+else{sub(query(collection(D,'tasks'),where('owner','==',me.email)),r=>K=r);sub(query(collection(D,'updates'),where('email','==',me.email),where('date','==',td())),r=>Up=r)}
+render()}
+
+const TABS=()=>me.role==='admin'?[['brief','Aaj ka Brief'],['tasks','Tasks'],['team','Team']]:[['mine','Mere Tasks'],['upd','Aaj ka kaam']];
+function render(){if(!me)return;$('#nav').innerHTML=TABS().map(t=>`<button class="${t[0]===tab?'on':''}" data-a=tab data-v=${t[0]}>${t[1]}</button>`).join('');put({brief,tasks,team,mine,upd}[tab]())}
+const stt=(l,n,w)=>`<div class="stat ${w?'er':''}"><b>${n}</b>${l}</div>`;
+const tcard=(t,adm)=>{const late=t.due&&t.due<td()&&t.status!=='Done';
+return `<div class=card><div class=row><b>${esc(t.ticket||'Task')}</b><span class="tag ${t.kind==='vendor'?'v':''}">${t.kind==='vendor'?'Vendor':'Internal'}</span><span class="tag p${esc(t.priority)}">${esc(t.priority)}</span><span class=mu>${esc(t.ownerName||'Unassigned')}${t.site?' · '+esc(t.site):''}</span></div>
+<div class=ti>${esc(t.title)}</div>
+<div class=mu>${t.due?'Due/ETA '+esc(t.due)+(late?' ⚠ late':''):'Due/ETA nahi di'} · Follow-up ${esc(t.followup||'—')}${t.note?' · Note: '+esc(t.note):''}</div>
+<div class=row><select data-a=st data-id="${t.id}">${ST.map(s=>`<option${s===t.status?' selected':''}>${s}</option>`).join('')}</select>
+<label class=mu>ETA<input type=date data-a=due data-id="${t.id}" value="${esc(t.due||'')}"></label>
+${adm?`<label class=mu>Follow-up<input type=date data-a=fu data-id="${t.id}" value="${esc(t.followup||'')}"></label><button data-a=del data-id="${t.id}">✕</button>`:`<input data-a=note data-id="${t.id}" placeholder="Note / update" value="${esc(t.note||'')}">`}</div></div>`};
+const lst=(a,e,adm)=>a.map(t=>tcard(t,adm)).join('')||`<p class=mu>${e}</p>`;
+
+function brief(){const T=td(),open=K.filter(t=>t.status!=='Done'),late=open.filter(t=>t.due&&t.due<T),fu=open.filter(t=>t.followup&&t.followup<=T),vend=open.filter(t=>t.kind==='vendor'),noEta=vend.filter(t=>!t.due),doneT=K.filter(t=>t.status==='Done'&&t.doneAt===T),
+team=U.filter(u=>u.role==='coordinator'),did=new Set(Up.map(u=>u.email));
+return `<div class=stats>${stt('Open tasks',open.length)}${stt('Late',late.length,late.length)}${stt('Follow-up due',fu.length,fu.length)}${stt('Vendor open',vend.length)}${stt('Vendor ETA nahi',noEta.length,noEta.length)}${stt('Aaj done',doneT.length)}</div>
+<h2>Aaj kisne update diya (${team.filter(u=>did.has(u.id)).length}/${team.length})</h2><div class=card>${team.map(u=>`<div class=row><span class="${did.has(u.id)?'ok':'mu'}">${did.has(u.id)?'✔':'○'}</span><b>${esc(u.name||u.id)}</b><span class=mu>${esc(u.site||'')}</span></div>`).join('')||'<p class=mu>Team tab me coordinators add karo.</p>'}</div>
+${Up.map(u=>`<div class=card><b>${esc(u.name)}</b><pre>Madad chahiye: ${esc(u.issues||'—')}\nKiya: ${esc(u.done)}\nPending: ${esc(u.pending)}</pre></div>`).join('')}
+<h2>Aaj follow-up lena hai</h2>${lst(fu,'Koi nahi',1)}<h2>Late tasks</h2>${lst(late,'Koi nahi',1)}<h2>Vendor: ETA nahi di</h2>${lst(noEta,'Koi nahi',1)}<h2>Aaj done hue</h2>${lst(doneT,'Aaj abhi koi done nahi',1)}`}
+
+function tasks(){const own=U.filter(u=>u.role!=='admin'),open=K.filter(t=>t.status!=='Done'),done=K.filter(t=>t.status==='Done'),o=K.length;
+return `<div class=card><h3>Naya task / ticket</h3><div class=grid><input id=tt class=wide placeholder="Title (kya karna hai)"><input id=tk placeholder="Ticket (TN-…)"><select id=tkind><option value=internal>Internal task</option><option value=vendor>Vendor ticket</option></select>
+<select id=tow><option value="">Owner chuno</option>${own.map(u=>`<option value="${esc(u.id)}">${esc(u.name||u.id)} (${esc(u.role)})</option>`).join('')}</select><input id=tnm placeholder="Ya naam likho (agar login nahi)">
+<input id=tsite placeholder="Site"><select id=tpr><option>High</option><option selected>Medium</option><option>Low</option></select>
+<label class=mu>Due / ETA<input type=date id=tdue></label><label class=mu>Follow-up<input type=date id=tfu value="${add(3)}"></label></div><button class=pri data-a=addTask>Add</button></div>
+<h2>Open (${open.length})</h2>${lst(open,'Koi open task nahi',1)}<details><summary>Done (${done.length})</summary>${lst(done,'—',1)}</details>`}
+
+function team(){return `<div class=card><h3>Team me naya login add karo</h3><div class=grid><input id=ue placeholder="Google email"><input id=un placeholder="Naam"><select id=ur><option>coordinator</option><option>vendor</option><option>admin</option></select><input id=us placeholder="Site"></div><button class=pri data-a=addUser>Add</button><p class=mu>Ye log isi Google email se login kar payenge. Jo yahan nahi hai, use "Access nahi hai" dikhega.</p></div>
+${U.map(u=>`<div class=card><div class=row><b>${esc(u.name||'—')}</b><span class=tag>${esc(u.role)}</span><span class=mu>${esc(u.id)} ${u.site?'· '+esc(u.site):''}</span>${u.id===me.email?'':`<button data-a=delUser data-id="${esc(u.id)}">✕</button>`}</div></div>`).join('')}`}
+
+const mine=()=>`<h2>Namaste ${esc((me.name||'').split(' ')[0])} 👋</h2><p class=mu>Aapke open tasks: ${K.filter(t=>t.status!=='Done').length}. Kahin atke ho to <b>Aaj ka kaam</b> me "madad" wali jagah likho, wo seedha admin tak pahunchta hai.</p><h2>Mere open tasks</h2>${lst(K.filter(t=>t.status!=='Done'),'Koi open task nahi. 👍')}<details><summary>Done (${K.filter(t=>t.status==='Done').length})</summary>${lst(K.filter(t=>t.status==='Done'),'—')}</details>`;
+function upd(){const u=Up[0]||{};return `<div class=card><h3>Aaj ka kaam aur madad (${td()})</h3>${Up[0]?'<p class=ok>Aaj ka update jama ho chuka hai. Chaho to badal kar dobara bhejo.</p>':''}
+<label class=mu>Aaj kya kaam kiya</label><textarea id=ud rows=4>${esc(u.done||'')}</textarea><label class=mu>Kya pending hai</label><textarea id=up rows=3>${esc(u.pending||'')}</textarea><label class=mu>Kahan atke ho ya kya madad chahiye?</label><textarea id=ui rows=3>${esc(u.issues||'')}</textarea>
+<div class=row><button class=pri data-a=saveUp>Update bhejo</button></div></div>`}
+
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||/SELECT|INPUT/.test(b.tagName))return;const a=b.dataset.a,id=b.dataset.id,v=s=>($(s)||{}).value?.trim()||'';
+try{if(a==='login')await signInWithPopup(A,new GoogleAuthProvider());
+else if(a==='out')await signOut(A);
+else if(a==='tab'){tab=b.dataset.v;render()}
+else if(a==='addTask'){if(!v('#tt'))return;const ow=v('#tow'),u=U.find(x=>x.id===ow);
+await addDoc(collection(D,'tasks'),{title:v('#tt'),ticket:v('#tk'),kind:v('#tkind'),owner:ow,ownerName:u?(u.name||u.id):v('#tnm'),site:v('#tsite'),priority:v('#tpr'),due:v('#tdue'),followup:v('#tfu'),status:'Pending',created:td(),by:me.email});tab='tasks';render()}
+else if(a==='addUser'){const em=v('#ue').toLowerCase();if(!em)return;await setDoc(doc(D,'users',em),{name:v('#un'),role:v('#ur'),site:v('#us')})}
+else if(a==='saveUp'){await setDoc(doc(D,'updates',td()+'_'+me.email),{date:td(),email:me.email,name:me.name||me.email,done:v('#ud'),pending:v('#up'),issues:v('#ui'),at:Date.now()});alert('Update jama ho gaya.')}
+else if(a==='del'){if(confirm('Ye task delete karna hai?'))await deleteDoc(doc(D,'tasks',id))}
+else if(a==='delUser'){if(confirm(id+' ko hatana hai?'))await deleteDoc(doc(D,'users',id))}}
+catch(err){alert('Nahi ho paya: '+err.message)}});
+
+document.addEventListener('change',async e=>{const b=e.target.closest('[data-a]');if(!b||!b.dataset.id)return;const a=b.dataset.a,f={st:'status',due:'due',fu:'followup',note:'note'}[a];if(!f)return;
+const p={[f]:b.value};if(a==='st')p.doneAt=b.value==='Done'?td():'';
+try{await updateDoc(doc(D,'tasks',b.dataset.id),p)}catch(err){alert('Nahi ho paya: '+err.message)}});
+</script></body></html>
